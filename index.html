@@ -4,17 +4,250 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="theme-color" content="#166534">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="জ্ঞানকুঞ্জ হাজিরা">
   <title>জ্ঞানকুঞ্জ হাজিরা</title>
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { width: 100%; height: 100%; overflow: hidden; background: #f0fdf4; }
-    iframe { width: 100%; height: 100%; border: none; display: block; }
+    body { font-family: sans-serif; text-align: center; background: #f0fdf4; padding: 15px; margin: 0; }
+    h2 { color: #166534; margin-bottom: 5px; }
+    p.sub { color: #4b5563; font-size: 14px; margin-top: 0; }
+    #reader { width: 100%; max-width: 360px; margin: 12px auto; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 10px rgba(0,0,0,0.1); background: #fff; }
+    
+    .manual-box { max-width: 360px; margin: 15px auto; background: #fff; padding: 14px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    .manual-title { font-size: 14px; font-weight: bold; color: #374151; margin-bottom: 8px; display: block; }
+    .id-input-group { display: flex; justify-content: center; align-items: center; gap: 5px; }
+    .prefix-badge { background: #dcfce7; color: #166534; font-weight: bold; padding: 10px 12px; border-radius: 8px; font-size: 16px; border: 1.5px solid #86efac; }
+    .num-input { width: 105px; padding: 10px; font-size: 20px; font-weight: bold; text-align: center; border: 2px solid #166534; border-radius: 8px; outline: none; background: #f8fafc; cursor: pointer; }
+    .num-input:focus { background: #fefce8; border-color: #ca8a04; }
+    
+    #custom-keypad { display: none; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; padding: 10px; background: #f1f5f9; border-radius: 10px; border: 1px solid #cbd5e1; }
+    .key-btn { background: #ffffff; color: #0f172a; font-size: 22px; font-weight: bold; padding: 14px 0; border: 1.5px solid #cbd5e1; border-radius: 8px; cursor: pointer; box-shadow: 0 2px 3px rgba(0,0,0,0.06); user-select: none; }
+    .key-btn:active { background: #dcfce7; border-color: #166534; transform: scale(0.97); }
+    .key-clear { background: #fee2e2; color: #b91c1c; border-color: #fca5a5; font-size: 18px; }
+    .key-close { background: #e2e8f0; color: #334155; border-color: #94a3b8; font-size: 16px; }
+
+    #preview-student { margin-top: 10px; font-size: 16px; font-weight: bold; min-height: 22px; }
+    .submit-btn { background: #166534; color: white; border: none; padding: 12px 22px; border-radius: 8px; font-size: 16px; font-weight: bold; margin-top: 8px; cursor: pointer; width: 92%; }
+    .submit-btn:disabled { background: #9ca3af; cursor: not-allowed; }
+
+    .active-box { max-width: 360px; margin: 15px auto; background: #fff; padding: 14px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); text-align: left; }
+    .active-header { font-size: 15px; font-weight: bold; color: #166534; border-bottom: 1.5px solid #dcfce7; padding-bottom: 8px; margin-bottom: 10px; display: flex; justify-content: space-between; }
+    .active-item { display: flex; justify-content: space-between; align-items: center; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 10px; border-radius: 8px; margin-bottom: 6px; }
+    .quick-out-btn { background: #dc2626; color: white; border: none; padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer; }
+
+    #result-box { display: none; background: #fff; padding: 20px; border-radius: 12px; max-width: 360px; margin: 15px auto; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+    .saved-badge { background: #dcfce7; color: #166534; font-size: 13px; font-weight: bold; padding: 5px 12px; border-radius: 20px; display: inline-block; margin-bottom: 10px; }
+    .status-in { color: #15803d; font-weight: bold; font-size: 20px; }
+    .status-out { color: #b91c1c; font-weight: bold; font-size: 20px; }
+    .wa-btn { display: inline-block; background: #25D366; color: white; text-decoration: none; padding: 14px 18px; border-radius: 8px; font-size: 16px; font-weight: bold; margin-top: 15px; width: 88%; box-shadow: 0 3px 6px rgba(0,0,0,0.2); }
+    .skip-btn { display: inline-block; background: #4b5563; color: white; border: none; padding: 12px 18px; border-radius: 8px; font-size: 15px; font-weight: bold; margin-top: 12px; width: 92%; cursor: pointer; }
+    #loading { display: none; font-weight: bold; color: #166534; margin-top: 15px; }
   </style>
 </head>
 <body>
-  <iframe 
-    src="https://script.google.com/macros/u/0/s/AKfycby5gHl7qg6msjyPJPkTEB994y_ERHdEAXWlI0se3rSAOjqYU9TND2jLkKPI159MkKTD/exec" 
-    allow="camera *; microphone *; clipboard-write *">
-  </iframe>
-</body>
-</html>
+
+  <h2>জ্ঞানকুঞ্জ অ্যাবাকাস একাডেমি</h2>
+  <p class="sub">আইডি কার্ডের QR কোড স্ক্যান করুন</p>
+
+  <div id="scanner-section">
+    <div id="reader"></div>
+    
+    <div class="manual-box">
+      <span class="manual-title">কার্ড ভুলে এলে নিচের বক্সে চাপ দিয়ে শেষ সংখ্যাটি লিখুন:</span>
+      <div class="id-input-group">
+        <span class="prefix-badge">WBHOGAA174</span>
+        <input type="text" id="lastNumInput" class="num-input" placeholder="এখানে চাপুন" readonly onclick="openKeypad()">
+      </div>
+
+      <div id="custom-keypad">
+        <button type="button" class="key-btn" onclick="pressKey('1')">1</button>
+        <button type="button" class="key-btn" onclick="pressKey('2')">2</button>
+        <button type="button" class="key-btn" onclick="pressKey('3')">3</button>
+        <button type="button" class="key-btn" onclick="pressKey('4')">4</button>
+        <button type="button" class="key-btn" onclick="pressKey('5')">5</button>
+        <button type="button" class="key-btn" onclick="pressKey('6')">6</button>
+        <button type="button" class="key-btn" onclick="pressKey('7')">7</button>
+        <button type="button" class="key-btn" onclick="pressKey('8')">8</button>
+        <button type="button" class="key-btn" onclick="pressKey('9')">9</button>
+        <button type="button" class="key-btn key-clear" onclick="backspaceKey()">⌫ মুছুন</button>
+        <button type="button" class="key-btn" onclick="pressKey('0')">0</button>
+        <button type="button" class="key-btn key-close" onclick="closeKeypad()">✖ বন্ধ</button>
+      </div>
+
+      <div id="preview-student"></div>
+      <button id="manualSubmitBtn" class="submit-btn" onclick="submitManualId()" disabled>✅ হাজিরা দিন</button>
+    </div>
+
+    <div class="active-box">
+      <div class="active-header">
+        <span>🟢 বর্তমানে ক্লাসে উপস্থিত</span>
+        <span id="active-count">0 জন</span>
+      </div>
+      <div id="active-list">
+        <p style="font-size:13px; color:#6b7280; text-align:center;">লোড হচ্ছে...</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="loading">⏳ গুগল শিটে হাজিরা সেভ হচ্ছে...</div>
+
+  <div id="result-box">
+    <div class="saved-badge">✔ গুগল শিটে হাজিরা সেভ হয়ে গেছে</div>
+    <div id="st-status"></div>
+    <h3 id="st-name" style="margin: 8px 0 2px 0;"></h3>
+    <p id="st-id" style="color: #166534; font-weight: bold; margin: 2px 0;"></p>
+    <p id="st-time" style="color: #555; margin: 4px 0;"></p>
+    
+    <a id="wa-link" class="wa-btn" href="#" target="_blank">📲 অভিভাবককে WhatsApp পাঠান</a>
+    <br>
+    <button class="skip-btn" onclick="restartScanner()">⏭️ মেসেজ না পাঠিয়ে পরের স্টুডেন্ট</button>
+  </div>
+
+  <script>
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycby5gHl7qg6msjyPJPkTEB994y_ERHdEAXWlI0se3rSAOjqYU9TND2jLkKPI159MkKTD/exec";
+
+    let html5QrcodeScanner;
+    let isProcessing = false;
+    let validFullId = "";
+    let previewTimer = null;
+
+    async function callBackend(payload) {
+      const response = await fetch(SCRIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+      return await response.json();
+    }
+
+    function openKeypad() {
+      document.getElementById('custom-keypad').style.display = 'grid';
+    }
+
+    function closeKeypad() {
+      document.getElementById('custom-keypad').style.display = 'none';
+    }
+
+    function pressKey(digit) {
+      let input = document.getElementById('lastNumInput');
+      if (input.value.length < 5) {
+        input.value += digit;
+        checkStudentPreview();
+      }
+    }
+
+    function backspaceKey() {
+      let input = document.getElementById('lastNumInput');
+      input.value = input.value.slice(0, -1);
+      checkStudentPreview();
+    }
+
+    async function loadActiveStudents() {
+      try {
+        const list = await callBackend({ action: "getActiveStudents" });
+        let countEl = document.getElementById('active-count');
+        let listEl = document.getElementById('active-list');
+        countEl.innerText = list.length + " জন";
+        
+        if (list.length === 0) {
+          listEl.innerHTML = '<p style="font-size:13px; color:#6b7280; text-align:center; margin:5px 0;">এখন কেউ ভেতরে নেই</p>';
+          return;
+        }
+        
+        let html = "";
+        list.forEach(function(st) {
+          html += `<div class="active-item">
+                    <div>
+                      <b style="font-size:14px; color:#111827;">${st.name}</b><br>
+                      <small style="color:#4b5563;">${st.id} • IN: ${st.inTime}</small>
+                    </div>
+                    <button class="quick-out-btn" onclick="triggerAttendance('${st.id}')">👋 OUT করুন</button>
+                   </div>`;
+        });
+        listEl.innerHTML = html;
+      } catch (e) {
+        document.getElementById('active-list').innerHTML = '<p style="font-size:13px; color:#b91c1c; text-align:center;">তালিকা লোড করা যাচ্ছে না</p>';
+      }
+    }
+
+    function checkStudentPreview() {
+      let num = document.getElementById('lastNumInput').value.trim();
+      let previewEl = document.getElementById('preview-student');
+      let btn = document.getElementById('manualSubmitBtn');
+      
+      if (num === "") {
+        previewEl.innerText = "";
+        btn.disabled = true;
+        validFullId = "";
+        return;
+      }
+      
+      previewEl.style.color = "#4b5563";
+      previewEl.innerText = "খোঁজা হচ্ছে...";
+      clearTimeout(previewTimer);
+      previewTimer = setTimeout(async () => {
+        try {
+          const res = await callBackend({ action: "findStudentByNumber", num: num });
+          if (res.found) {
+            previewEl.style.color = "#15803d";
+            previewEl.innerText = "✅ স্টুডেন্ট: " + res.name;
+            validFullId = res.fullId;
+            btn.disabled = false;
+          } else {
+            previewEl.style.color = "#b91c1c";
+            previewEl.innerText = "❌ এই নম্বরে কোনো স্টুডেন্ট নেই";
+            validFullId = "";
+            btn.disabled = true;
+          }
+        } catch (e) {
+          previewEl.style.color = "#b91c1c";
+          previewEl.innerText = "⚠️ নেটওয়ার্ক সমস্যা, আবার চেষ্টা করুন";
+        }
+      }, 250);
+    }
+
+    function submitManualId() {
+      if (validFullId !== "") {
+        closeKeypad();
+        triggerAttendance(validFullId);
+      }
+    }
+
+    async function triggerAttendance(scannedId) {
+      if (isProcessing) return;
+      isProcessing = true;
+      try { html5QrcodeScanner.pause(); } catch(e) {}
+      
+      document.getElementById('scanner-section').style.display = 'none';
+      document.getElementById('loading').style.display = 'block';
+
+      try {
+        const res = await callBackend({ action: "processScan", scannedId: scannedId });
+        document.getElementById('loading').style.display = 'none';
+        if (res.success) {
+          document.getElementById('result-box').style.display = 'block';
+          
+          let statusEl = document.getElementById('st-status');
+          if (res.status === "IN") {
+            statusEl.innerHTML = "✅ প্রবেশ (ENTRY)";
+            statusEl.className = "status-in";
+          } else {
+            statusEl.innerHTML = "👋 প্রস্থান (EXIT)";
+            statusEl.className = "status-out";
+          }
+          
+          document.getElementById('st-name').innerText = res.name;
+          document.getElementById('st-id').innerText = "আইডি: " + res.fullId;
+          document.getElementById('st-time').innerText = "সময়: " + res.time;
+          document.getElementById('wa-link').href = res.waUrl;
+        } else {
+          alert(res.message);
+          restartScanner();
+        }
+      } catch (e) {
+        document.getElementById('loading').style.display = 'none';
+        alert("হাজিরা সেভ হতে সমস্যা হয়েছে, ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।");
+        restartScanner();
+      }
