@@ -54,9 +54,31 @@
     .wa-btn { display: inline-block; background: #25D366; color: white; text-decoration: none; padding: 14px 18px; border-radius: 8px; font-size: 16px; font-weight: bold; margin-top: 15px; width: 88%; box-shadow: 0 3px 6px rgba(0,0,0,0.2); }
     .skip-btn { display: inline-block; background: #4b5563; color: white; border: none; padding: 12px 18px; border-radius: 8px; font-size: 15px; font-weight: bold; margin-top: 12px; width: 92%; cursor: pointer; }
     #loading { display: none; font-weight: bold; color: #166534; margin-top: 15px; }
+
+    /* ১০ সেকেন্ড নিষ্ক্রিয় থাকলে পুরো স্ক্রিন কালো (Power Saving Sleep Mode) */
+    #sleep-overlay {
+      display: none;
+      position: fixed;
+      top: 0; left: 0;
+      width: 100vw; height: 100vh;
+      background: #000000;
+      z-index: 99999;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      color: #262626;
+      user-select: none;
+    }
+    #sleep-overlay p { font-size: 13px; margin: 4px 0; }
   </style>
 </head>
 <body>
+
+  <!-- পাওয়ার সেভিং স্লিপ স্ক্রিন -->
+  <div id="sleep-overlay" onclick="wakeUpScreen()">
+    <p>🌙 স্লিপ মোড চালু আছে</p>
+    <p style="font-size:11px;">সামনে এলে বা স্ক্রিনে ট্যাপ করলে চালু হবে</p>
+  </div>
 
   <h2>Gyankunja Abacus Academy</h2>
   <p class="sub">আইডি কার্ডের QR কোড স্ক্যান করুন</p>
@@ -68,7 +90,6 @@
       <button id="start-cam-btn" class="cam-btn" onclick="startCamera()">📷 ক্যামেরা চালু করুন</button>
     </div>
 
-    <!-- Front / Back Camera পরিবর্তনের বাটন -->
     <button type="button" id="switch-cam-btn" class="switch-cam-btn" onclick="toggleCamera()">
       🔄 সামনের ক্যামেরা (Front) চালু করুন
     </button>
@@ -128,17 +149,96 @@
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycby5gHl7qg6msjyPJPkTEB994y_ERHdEAXWlI0se3rSAOjqYU9TND2jLkKPI159MkKTD/exec";
 
     let html5QrCode = null;
-    let currentFacingMode = "environment"; // "environment" = Back, "user" = Front
+    let currentFacingMode = "environment";
     let isCameraRunning = false;
     let isProcessing = false;
     let validFullId = "";
     let previewTimer = null;
     let autoResetInterval = null;
 
+    // ১০ সেকেন্ড পর স্লিপ মোড ও মোশন সেন্সর ভেরিয়েবল
+    let idleTimer = null;
+    let isSleeping = false;
+    let motionInterval = null;
+    let prevFrameData = null;
+    const motionCanvas = document.createElement('canvas');
+    const motionCtx = motionCanvas.getContext('2d', { willReadFrequently: true });
+    motionCanvas.width = 48;
+    motionCanvas.height = 36;
+
     const bnDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
     function toBengaliNumber(num) {
       return num.toString().split('').map(d => bnDigits[d] || d).join('');
     }
+
+    // ১০ সেকেন্ডের নিষ্ক্রিয়তা টাইমার রিসেট করার ফাংশন
+    function resetIdleTimer() {
+      if (isSleeping) {
+        wakeUpScreen();
+        return;
+      }
+      clearTimeout(idleTimer);
+      // শুধু স্ক্যানার স্ক্রিন চালু থাকলেই ১০ সেকেন্ড পর স্লিপ মোডে যাবে
+      if (!isProcessing && document.getElementById('scanner-section').style.display !== 'none') {
+        idleTimer = setTimeout(enterSleepMode, 10000);
+      }
+    }
+
+    function enterSleepMode() {
+      if (isProcessing || document.getElementById('scanner-section').style.display === 'none') return;
+      isSleeping = true;
+      prevFrameData = null;
+      document.getElementById('sleep-overlay').style.display = 'flex';
+    }
+
+    function wakeUpScreen() {
+      if (!isSleeping) return;
+      isSleeping = false;
+      prevFrameData = null;
+      document.getElementById('sleep-overlay').style.display = 'none';
+      resetIdleTimer();
+    }
+
+    // ক্যামেরার মাধ্যমে সামনে কোনো নড়াচড়া (Motion) হচ্ছে কি না তা দেখার ফাংশন
+    function startMotionDetector() {
+      if (motionInterval) clearInterval(motionInterval);
+      motionInterval = setInterval(() => {
+        if (!isCameraRunning || isProcessing) return;
+        const video = document.querySelector('#reader video');
+        if (!video || video.readyState < 2) return;
+
+        try {
+          motionCtx.drawImage(video, 0, 0, 48, 36);
+          const frame = motionCtx.getImageData(0, 0, 48, 36).data;
+
+          if (prevFrameData) {
+            let changedPixels = 0;
+            for (let i = 0; i < frame.length; i += 16) {
+              const diff = Math.abs(frame[i] - prevFrameData[i]) +
+                           Math.abs(frame[i + 1] - prevFrameData[i + 1]) +
+                           Math.abs(frame[i + 2] - prevFrameData[i + 2]);
+              if (diff > 75) changedPixels++;
+            }
+            // ক্যামেরার সামনে কেউ এলে বা নড়াচড়া হলে
+            if (changedPixels > 18) {
+              if (isSleeping) {
+                wakeUpScreen();
+              } else {
+                resetIdleTimer();
+              }
+            }
+          }
+          prevFrameData = new Uint8ClampedArray(frame);
+        } catch (e) {}
+      }, 450);
+    }
+
+    // স্ক্রিনে কোনো স্পর্শ বা ক্লিক হলে টাইমার রিসেট হবে
+    ['touchstart', 'click', 'keydown'].forEach(evt => {
+      document.addEventListener(evt, () => {
+        if (!isSleeping) resetIdleTimer();
+      }, { passive: true });
+    });
 
     function updateSwitchButtonLabel() {
       const switchBtn = document.getElementById('switch-cam-btn');
@@ -156,6 +256,7 @@
       updateSwitchButtonLabel();
       await startCamera();
       switchBtn.disabled = false;
+      resetIdleTimer();
     }
 
     function startAutoReset() {
@@ -218,12 +319,15 @@
           { facingMode: currentFacingMode },
           { fps: 10, qrbox: { width: 220, height: 220 } },
           (decodedText) => {
+            wakeUpScreen();
             triggerAttendance(decodedText.trim());
           },
           () => {}
         );
         isCameraRunning = true;
         statusEl.style.display = 'none';
+        startMotionDetector();
+        resetIdleTimer();
       } catch (err) {
         isCameraRunning = false;
         statusEl.innerText = '⚠️ ক্যামেরা অনুমতি দিন অথবা নিচের বাটনে চাপুন';
@@ -233,6 +337,7 @@
 
     function openKeypad() {
       document.getElementById('custom-keypad').style.display = 'grid';
+      resetIdleTimer();
     }
 
     function closeKeypad() {
@@ -245,12 +350,14 @@
         input.value += digit;
         checkStudentPreview();
       }
+      resetIdleTimer();
     }
 
     function backspaceKey() {
       let input = document.getElementById('lastNumInput');
       input.value = input.value.slice(0, -1);
       checkStudentPreview();
+      resetIdleTimer();
     }
 
     async function loadActiveStudents() {
@@ -328,6 +435,9 @@
     async function triggerAttendance(scannedId) {
       if (isProcessing) return;
       isProcessing = true;
+      clearTimeout(idleTimer);
+      wakeUpScreen();
+
       try {
         if (html5QrCode && isCameraRunning) {
           await html5QrCode.stop();
