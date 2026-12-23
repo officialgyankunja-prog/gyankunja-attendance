@@ -13,8 +13,12 @@
     body { font-family: sans-serif; text-align: center; background: #f0fdf4; padding: 15px; margin: 0; }
     h2 { color: #166534; margin-bottom: 5px; }
     p.sub { color: #4b5563; font-size: 14px; margin-top: 0; }
-    #reader { width: 100%; max-width: 360px; min-height: 220px; margin: 12px auto; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 10px rgba(0,0,0,0.1); background: #fff; }
     
+    .camera-wrapper { width: 100%; max-width: 360px; margin: 12px auto; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 10px rgba(0,0,0,0.12); background: #000; position: relative; min-height: 240px; }
+    #reader { width: 100%; }
+    #cam-status { color: #fff; font-size: 14px; padding: 20px; }
+    .cam-btn { background: #166534; color: #fff; border: none; padding: 10px 18px; border-radius: 8px; font-size: 14px; font-weight: bold; margin: 10px auto 15px auto; cursor: pointer; display: none; }
+
     .manual-box { max-width: 360px; margin: 15px auto; background: #fff; padding: 14px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
     .manual-title { font-size: 14px; font-weight: bold; color: #374151; margin-bottom: 8px; display: block; }
     .id-input-group { display: flex; justify-content: center; align-items: center; gap: 5px; }
@@ -52,7 +56,11 @@
   <p class="sub">আইডি কার্ডের QR কোড স্ক্যান করুন</p>
 
   <div id="scanner-section">
-    <div id="reader"></div>
+    <div class="camera-wrapper">
+      <div id="reader"></div>
+      <div id="cam-status">📷 ক্যামেরা চালু হচ্ছে...</div>
+      <button id="start-cam-btn" class="cam-btn" onclick="startBackCamera()">📷 ক্যামেরা চালু করুন</button>
+    </div>
     
     <div class="manual-box">
       <span class="manual-title">কার্ড ভুলে এলে নিচের বক্সে চাপ দিয়ে শেষ সংখ্যাটি লিখুন:</span>
@@ -108,7 +116,7 @@
   <script>
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycby5gHl7qg6msjyPJPkTEB994y_ERHdEAXWlI0se3rSAOjqYU9TND2jLkKPI159MkKTD/exec";
 
-    let html5QrcodeScanner;
+    let html5QrCode = null;
     let isProcessing = false;
     let validFullId = "";
     let previewTimer = null;
@@ -121,10 +129,32 @@
         body: JSON.stringify(payload)
       });
       const text = await response.text();
+      return JSON.parse(text);
+    }
+
+    async function startBackCamera() {
+      const statusEl = document.getElementById('cam-status');
+      const btnEl = document.getElementById('start-cam-btn');
+      statusEl.style.display = 'block';
+      statusEl.innerText = '📷 ক্যামেরা চালু হচ্ছে...';
+      btnEl.style.display = 'none';
+
       try {
-        return JSON.parse(text);
+        if (!html5QrCode) {
+          html5QrCode = new Html5Qrcode("reader");
+        }
+        await html5QrCode.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          (decodedText) => {
+            triggerAttendance(decodedText.trim());
+          },
+          () => {}
+        );
+        statusEl.style.display = 'none';
       } catch (err) {
-        throw new Error("Apps Script New Version Deploy করা হয়নি");
+        statusEl.innerText = '⚠️ ক্যামেরা অনুমতি দিন অথবা নিচের বাটনে চাপুন';
+        btnEl.style.display = 'inline-block';
       }
     }
 
@@ -155,10 +185,7 @@
       let listEl = document.getElementById('active-list');
       try {
         const list = await callBackend({ action: "getActiveStudents" });
-        if (!Array.isArray(list)) {
-          listEl.innerHTML = '<p style="font-size:13px; color:#b91c1c; text-align:center;">তালিকা পাওয়া যায়নি (New Version Deploy করুন)</p>';
-          return;
-        }
+        if (!Array.isArray(list)) return;
         countEl.innerText = list.length + " জন";
         
         if (list.length === 0) {
@@ -178,7 +205,7 @@
         });
         listEl.innerHTML = html;
       } catch (e) {
-        listEl.innerHTML = '<p style="font-size:13px; color:#b91c1c; text-align:center;">সংযোগ ব্যর্থ: Apps Script-এ New Version Deploy করুন</p>';
+        listEl.innerHTML = '<p style="font-size:13px; color:#b91c1c; text-align:center;">তালিকা লোড হতে সমস্যা হয়েছে</p>';
       }
     }
 
@@ -213,7 +240,7 @@
           }
         } catch (e) {
           previewEl.style.color = "#b91c1c";
-          previewEl.innerText = "⚠️ নেটওয়ার্ক সমস্যা বা New Version Deploy বাকি আছে";
+          previewEl.innerText = "⚠️ নেটওয়ার্ক সমস্যা, আবার চেষ্টা করুন";
         }
       }, 250);
     }
@@ -228,7 +255,7 @@
     async function triggerAttendance(scannedId) {
       if (isProcessing) return;
       isProcessing = true;
-      try { html5QrcodeScanner.pause(); } catch(e) {}
+      try { if (html5QrCode) await html5QrCode.stop(); } catch(e) {}
       
       document.getElementById('scanner-section').style.display = 'none';
       document.getElementById('loading').style.display = 'block';
@@ -258,7 +285,7 @@
         }
       } catch (e) {
         document.getElementById('loading').style.display = 'none';
-        alert("হাজিরা সেভ হতে সমস্যা হয়েছে: " + e.message);
+        alert("হাজিরা সেভ হতে সমস্যা হয়েছে, ইন্টারনেট চেক করে আবার চেষ্টা করুন।");
         restartScanner();
       }
     }
@@ -273,17 +300,12 @@
       validFullId = "";
       isProcessing = false;
       loadActiveStudents();
-      try { html5QrcodeScanner.resume(); } catch(e) {}
+      startBackCamera();
     }
 
     window.addEventListener('DOMContentLoaded', function() {
       loadActiveStudents();
-      if (typeof Html5QrcodeScanner !== "undefined") {
-        html5QrcodeScanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: {width: 220, height: 220} }, false);
-        html5QrcodeScanner.render(triggerAttendance);
-      } else {
-        document.getElementById('reader').innerHTML = '<p style="padding:20px; color:#b91c1c;">ক্যামেরা স্ক্যানার লোড হতে পারেনি, ইন্টারনেট চেক করুন।</p>';
-      }
+      startBackCamera();
     });
   </script>
 </body>
