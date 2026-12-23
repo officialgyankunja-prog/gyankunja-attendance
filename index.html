@@ -14,12 +14,16 @@
     h2 { color: #166534; margin-bottom: 5px; }
     p.sub { color: #4b5563; font-size: 14px; margin-top: 0; }
     
-    .camera-wrapper { width: 100%; max-width: 360px; margin: 12px auto; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 10px rgba(0,0,0,0.12); background: #000; position: relative; min-height: 240px; }
+    .camera-wrapper { width: 100%; max-width: 360px; margin: 12px auto 8px auto; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 10px rgba(0,0,0,0.12); background: #000; position: relative; min-height: 240px; }
     #reader { width: 100%; }
     #cam-status { color: #fff; font-size: 14px; padding: 20px; }
     .cam-btn { background: #166534; color: #fff; border: none; padding: 10px 18px; border-radius: 8px; font-size: 14px; font-weight: bold; margin: 10px auto 15px auto; cursor: pointer; display: none; }
 
-    .manual-box { max-width: 360px; margin: 15px auto; background: #fff; padding: 14px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    /* ক্যামেরা পরিবর্তন করার বাটন */
+    .switch-cam-btn { background: #ffffff; color: #166534; border: 1.5px solid #166534; padding: 8px 16px; border-radius: 20px; font-size: 13px; font-weight: bold; cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,0.08); display: inline-flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+    .switch-cam-btn:active { background: #dcfce7; transform: scale(0.97); }
+
+    .manual-box { max-width: 360px; margin: 12px auto; background: #fff; padding: 14px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
     .manual-title { font-size: 14px; font-weight: bold; color: #374151; margin-bottom: 8px; display: block; }
     .id-input-group { display: flex; justify-content: center; align-items: center; gap: 5px; }
     .prefix-badge { background: #dcfce7; color: #166534; font-weight: bold; padding: 10px 12px; border-radius: 8px; font-size: 16px; border: 1.5px solid #86efac; }
@@ -59,8 +63,13 @@
     <div class="camera-wrapper">
       <div id="reader"></div>
       <div id="cam-status">📷 ক্যামেরা চালু হচ্ছে...</div>
-      <button id="start-cam-btn" class="cam-btn" onclick="startBackCamera()">📷 ক্যামেরা চালু করুন</button>
+      <button id="start-cam-btn" class="cam-btn" onclick="startCamera()">📷 ক্যামেরা চালু করুন</button>
     </div>
+
+    <!-- Front / Back Camera পরিবর্তনের বাটন -->
+    <button type="button" id="switch-cam-btn" class="switch-cam-btn" onclick="toggleCamera()">
+      🔄 সামনের ক্যামেরা (Front) চালু করুন
+    </button>
     
     <div class="manual-box">
       <span class="manual-title">কার্ড ভুলে এলে নিচের বক্সে চাপ দিয়ে শেষ সংখ্যাটি লিখুন:</span>
@@ -117,6 +126,8 @@
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycby5gHl7qg6msjyPJPkTEB994y_ERHdEAXWlI0se3rSAOjqYU9TND2jLkKPI159MkKTD/exec";
 
     let html5QrCode = null;
+    let currentFacingMode = "environment"; // "environment" = Back, "user" = Front
+    let isCameraRunning = false;
     let isProcessing = false;
     let validFullId = "";
     let previewTimer = null;
@@ -125,6 +136,24 @@
     const bnDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
     function toBengaliNumber(num) {
       return num.toString().split('').map(d => bnDigits[d] || d).join('');
+    }
+
+    function updateSwitchButtonLabel() {
+      const switchBtn = document.getElementById('switch-cam-btn');
+      if (currentFacingMode === "environment") {
+        switchBtn.innerHTML = "🔄 সামনের ক্যামেরা (Front) চালু করুন";
+      } else {
+        switchBtn.innerHTML = "🔄 পেছনের ক্যামেরা (Back) চালু করুন";
+      }
+    }
+
+    async function toggleCamera() {
+      const switchBtn = document.getElementById('switch-cam-btn');
+      switchBtn.disabled = true;
+      currentFacingMode = (currentFacingMode === "environment") ? "user" : "environment";
+      updateSwitchButtonLabel();
+      await startCamera();
+      switchBtn.disabled = false;
     }
 
     function startAutoReset() {
@@ -166,27 +195,35 @@
       return JSON.parse(text);
     }
 
-    async function startBackCamera() {
+    async function startCamera() {
       const statusEl = document.getElementById('cam-status');
       const btnEl = document.getElementById('start-cam-btn');
       statusEl.style.display = 'block';
-      statusEl.innerText = '📷 ক্যামেরা চালু হচ্ছে...';
+      statusEl.innerText = currentFacingMode === "environment"
+        ? '📷 পেছনের ক্যামেরা চালু হচ্ছে...'
+        : '🤳 সামনের ক্যামেরা চালু হচ্ছে...';
       btnEl.style.display = 'none';
 
       try {
+        if (html5QrCode && isCameraRunning) {
+          await html5QrCode.stop();
+          isCameraRunning = false;
+        }
         if (!html5QrCode) {
           html5QrCode = new Html5Qrcode("reader");
         }
         await html5QrCode.start(
-          { facingMode: "environment" },
+          { facingMode: currentFacingMode },
           { fps: 10, qrbox: { width: 220, height: 220 } },
           (decodedText) => {
             triggerAttendance(decodedText.trim());
           },
           () => {}
         );
+        isCameraRunning = true;
         statusEl.style.display = 'none';
       } catch (err) {
+        isCameraRunning = false;
         statusEl.innerText = '⚠️ ক্যামেরা অনুমতি দিন অথবা নিচের বাটনে চাপুন';
         btnEl.style.display = 'inline-block';
       }
@@ -289,7 +326,12 @@
     async function triggerAttendance(scannedId) {
       if (isProcessing) return;
       isProcessing = true;
-      try { if (html5QrCode) await html5QrCode.stop(); } catch(e) {}
+      try {
+        if (html5QrCode && isCameraRunning) {
+          await html5QrCode.stop();
+          isCameraRunning = false;
+        }
+      } catch(e) {}
       
       document.getElementById('scanner-section').style.display = 'none';
       document.getElementById('loading').style.display = 'block';
@@ -314,7 +356,6 @@
           document.getElementById('st-time').innerText = "সময়: " + res.time;
           document.getElementById('wa-link').href = res.waUrl;
 
-          // ৫ সেকেন্ডের অটো-রিসেট টাইমার শুরু হবে
           startAutoReset();
         } else {
           alert(res.message);
@@ -338,12 +379,13 @@
       validFullId = "";
       isProcessing = false;
       loadActiveStudents();
-      startBackCamera();
+      startCamera();
     }
 
     window.addEventListener('DOMContentLoaded', function() {
+      updateSwitchButtonLabel();
       loadActiveStudents();
-      startBackCamera();
+      startCamera();
     });
   </script>
 </body>
