@@ -108,9 +108,9 @@
     <p id="st-id" style="color: #166534; font-weight: bold; margin: 2px 0;"></p>
     <p id="st-time" style="color: #555; margin: 4px 0;"></p>
     
-    <a id="wa-link" class="wa-btn" href="#" target="_blank">📲 অভিভাবককে WhatsApp পাঠান</a>
+    <a id="wa-link" class="wa-btn" href="#" target="_blank" onclick="stopAutoReset()">📲 অভিভাবককে WhatsApp পাঠান</a>
     <br>
-    <button class="skip-btn" onclick="restartScanner()">⏭️ মেসেজ না পাঠিয়ে পরের স্টুডেন্ট</button>
+    <button id="skip-btn" class="skip-btn" onclick="restartScanner()">⏭️ মেসেজ না পাঠিয়ে পরের স্টুডেন্ট (৫ সেকেন্ড)</button>
   </div>
 
   <script>
@@ -120,6 +120,40 @@
     let isProcessing = false;
     let validFullId = "";
     let previewTimer = null;
+    let autoResetInterval = null;
+
+    const bnDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+    function toBengaliNumber(num) {
+      return num.toString().split('').map(d => bnDigits[d] || d).join('');
+    }
+
+    function startAutoReset() {
+      stopAutoReset();
+      let secondsLeft = 5;
+      const skipBtn = document.getElementById('skip-btn');
+      skipBtn.innerText = `⏭️ মেসেজ না পাঠিয়ে পরের স্টুডেন্ট (${toBengaliNumber(secondsLeft)} সেকেন্ড)`;
+
+      autoResetInterval = setInterval(() => {
+        secondsLeft--;
+        if (secondsLeft > 0) {
+          skipBtn.innerText = `⏭️ মেসেজ না পাঠিয়ে পরের স্টুডেন্ট (${toBengaliNumber(secondsLeft)} সেকেন্ড)`;
+        } else {
+          stopAutoReset();
+          restartScanner();
+        }
+      }, 1000);
+    }
+
+    function stopAutoReset() {
+      if (autoResetInterval) {
+        clearInterval(autoResetInterval);
+        autoResetInterval = null;
+      }
+      const skipBtn = document.getElementById('skip-btn');
+      if (skipBtn) {
+        skipBtn.innerText = "⏭️ মেসেজ না পাঠিয়ে পরের স্টুডেন্ট";
+      }
+    }
 
     async function callBackend(payload) {
       const response = await fetch(SCRIPT_URL, {
@@ -279,6 +313,9 @@
           document.getElementById('st-id').innerText = "আইডি: " + res.fullId;
           document.getElementById('st-time').innerText = "সময়: " + res.time;
           document.getElementById('wa-link').href = res.waUrl;
+
+          // ৫ সেকেন্ডের অটো-রিসেট টাইমার শুরু হবে
+          startAutoReset();
         } else {
           alert(res.message);
           restartScanner();
@@ -291,6 +328,7 @@
     }
 
     function restartScanner() {
+      stopAutoReset();
       document.getElementById('result-box').style.display = 'none';
       document.getElementById('scanner-section').style.display = 'block';
       document.getElementById('lastNumInput').value = "";
